@@ -2173,8 +2173,14 @@ function cost(c) {
 const MODALITIES = ["text", "image", "audio", "video", "pdf"]
 
 // modalities is a models.dev or config modalities list as capabilities
-// has it: each kind true or false, text when it lists none.
-const modalities = (list) => Object.fromEntries(MODALITIES.map((k) => [k, (list ?? ["text"]).includes(k)]))
+// has it: each kind true or false, text when it lists none. "music" is
+// kept when named so music-generation models stay distinct from TTS audio.
+const modalities = (list) => {
+  const src = list ?? ["text"]
+  const out = Object.fromEntries(MODALITIES.map((k) => [k, src.includes(k)]))
+  if (src.includes("music")) out.music = true
+  return out
+}
 
 // kinds are the kinds a capabilities.input or .output says yes to, for
 // magpie: undefined when the plugin gave none.
@@ -2187,7 +2193,7 @@ function kinds(c) {
 // kindsSaid is whether a capabilities.input or .output says yes or no to a kind
 // at all: one that says no to each (an embedding's {"text": false}, #3279)
 // gives no kinds, and is not one that said nothing.
-const kindsSaid = (c) => !!c && typeof c === "object" && MODALITIES.some((k) => typeof c[k] === "boolean")
+const kindsSaid = (c) => !!c && typeof c === "object" && (MODALITIES.some((k) => typeof c[k] === "boolean") || typeof c.music === "boolean")
 
 // inputSaid is whether a capabilities.input is someone's word on what the
 // model takes: the host's default for a config model said nothing of,

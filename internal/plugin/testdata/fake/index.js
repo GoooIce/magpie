@@ -157,6 +157,14 @@ export const FakePlugin = async ({ client }) => ({
     // $FAKE_VIDEO: a video model, as a Gemini plugin lists Veo: it says it
     // gives video, nothing else
     if (process.env.FAKE_VIDEO) cfg.provider[ID].models["veo-3.1-generate-preview"] = { name: "Veo 3.1", modalities: { input: ["text", "image"], output: ["video"] }, limit: { context: 1000, output: 100 } }
+    // $FAKE_MUSIC: music, TTS, and ASR models: none of them gives chat text,
+    // so none enters the chat list, while /v1/audio/music, /v1/audio/speech
+    // and /v1/audio/transcriptions resolve them by bare or prefixed id
+    if (process.env.FAKE_MUSIC) {
+      cfg.provider[ID].models["music-3.0"] = { name: "Music 3.0", modalities: { input: ["text", "audio"], output: ["music"] }, limit: { context: 0, output: 0 } }
+      cfg.provider[ID].models["speech-2.8-hd"] = { name: "Speech 2.8 HD", modalities: { input: ["text"], output: ["audio"] }, limit: { context: 0, output: 0 } }
+      cfg.provider[ID].models["fake-asr"] = { name: "Fake ASR", modalities: { input: ["audio"], output: [] }, limit: { context: 0, output: 0 } }
+    }
     // $FAKE_GEMINI_DRAWS: image models on Gemini's API, as XYenon's Google
     // AI Studio plugin lists them: one named for images, one that only
     // says it gives them, and an Imagen, which draws on :predict instead

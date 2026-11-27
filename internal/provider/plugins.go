@@ -480,6 +480,79 @@ func pluginTalks(m plugin.Model) bool {
 	return slices.ContainsFunc(m.Outputs, func(k string) bool { return k == "text" || k == "image" || k == "video" })
 }
 
+// pluginMediaModels returns models from p's plugin provider matching match,
+// bypassing pluginTalks so non-chat media models (TTS, ASR, music) stay out
+// of chat pickers while remaining discoverable by their own endpoints.
+func (p Provider) pluginMediaModels(serves string, match func(plugin.Model) bool) []catalog.Model {
+	if !p.IsPlugin() {
+		return nil
+	}
+	pp, ok := PluginOf(p.ID)
+	if !ok {
+		if p.Account == nil || p.Account.plugin == nil {
+			return nil
+		}
+		pp = *p.Account.plugin
+	}
+	var allowed []string
+	if p.Account != nil {
+		for _, a := range pp.Accounts {
+			if a.Key == p.Account.pluginKey && toldList(a) != nil {
+				allowed = a.Models
+				break
+			}
+		}
+	}
+	var out []catalog.Model
+	for _, m := range pp.Models {
+		if allowed != nil && !slices.Contains(allowed, m.ID) {
+			continue
+		}
+		if !match(m) {
+			continue
+		}
+		c := catalog.Model{
+			ID:               m.ID,
+			Name:             firstOf(m.Name, m.ID),
+			Provider:         p.ID,
+			Serves:           serves,
+			OutputModalities: m.Outputs,
+		}
+		if m.InputsSaid {
+			c.InputModalities = m.Inputs
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// PluginSpeakers are the text-to-speech models p's plugin declares
+// (output includes "audio", without "text" or "music").
+func (p Provider) PluginSpeakers() []catalog.Model {
+	return p.pluginMediaModels(catalog.ServesSpeech, func(m plugin.Model) bool {
+		return m.OutputsSaid && slices.Contains(m.Outputs, "audio") &&
+			!slices.Contains(m.Outputs, "text") && !slices.Contains(m.Outputs, "music")
+	})
+}
+
+// PluginTranscribers are the speech-to-text models p's plugin declares
+// (input includes "audio" without "text", and no media-generation output).
+func (p Provider) PluginTranscribers() []catalog.Model {
+	return p.pluginMediaModels(catalog.ServesTranscription, func(m plugin.Model) bool {
+		return m.InputsSaid && slices.Contains(m.Inputs, "audio") && !slices.Contains(m.Inputs, "text") &&
+			!slices.Contains(m.Outputs, "audio") && !slices.Contains(m.Outputs, "music") &&
+			!slices.Contains(m.Outputs, "image") && !slices.Contains(m.Outputs, "video")
+	})
+}
+
+// PluginMusicmakers are the music-generation models p's plugin declares
+// (output includes "music").
+func (p Provider) PluginMusicmakers() []catalog.Model {
+	return p.pluginMediaModels("", func(m plugin.Model) bool {
+		return m.OutputsSaid && slices.Contains(m.Outputs, "music")
+	})
+}
+
 // pluginPrice is m's price as its plugin gives it (m.Cost), if it gives
 // one: OpenCode's price of a model it has none for is 0, so only an input
 // or output price above it is one. A cache price of 0 is none given.

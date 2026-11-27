@@ -1373,8 +1373,14 @@ func (p Provider) PlanRetrieval(kind string) []catalog.Model {
 	case catalog.ServesRerank:
 		return p.PlanRerankers()
 	case catalog.ServesSpeech:
+		if p.IsPlugin() {
+			return p.PluginSpeakers()
+		}
 		return p.PlanSpeakers()
 	case catalog.ServesTranscription:
+		if p.IsPlugin() {
+			return p.PluginTranscribers()
+		}
 		return p.PlanTranscribers()
 	case "":
 		return append(p.PlanEmbeddings(), p.PlanRerankers()...)
